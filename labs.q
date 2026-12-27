@@ -12,6 +12,13 @@ if[not `ch in key `;system"l ch.q"];
 .lab.S:.lab.C*.lab.sd*/:.lab.sd
 / three correlations, each measured on its own days
 .lab.bad:(1 .9 .9;.9 1 .5;.9 .5 1)
+/ the VaR paper's five factors, eq fx ir cs vo: 500 days of correlation, to two decimals. stress: eq against cs and vo, typed in as -.95
+.lab.five:(1 .28 .31 -.58 -.59;.28 1 .21 -.25 -.3;.31 .21 1 -.33 -.35;-.58 -.25 -.33 1 .49;-.59 -.3 -.35 .49 1)
+.lab.typed:(00011b;00000b;00000b;10000b;10000b)
+.lab.stress:(.lab.five*not .lab.typed)-0.95*.lab.typed
+/ a book long equity, and long spreads and volatility against it: its variance under a matrix
+.lab.book:100 0 0 60 60f
+.lab.bvar:{[C] .lab.book mmu C mmu .lab.book}
 
 / the chapters' .mc.chol, unchanged
 .lab.mcchol:{[A] n:count A; L:(n;n)#0f; j:0;

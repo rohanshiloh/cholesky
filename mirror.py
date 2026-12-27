@@ -71,6 +71,31 @@ def shr(C):
         if pd((1-m)*C+m*I): hi=m
         else: lo=m
     return hi
+def eig(A):
+    A=np.array(A,float); n=len(A); V=np.eye(n); tol=1e-15*np.sqrt((A*A).sum())
+    def G(B,i,j,c,s): B=B.copy(); x,y=B[i].copy(),B[j].copy(); B[i]=c*x+s*y; B[j]=c*y-s*x; return B
+    for _ in range(30):
+        if np.sqrt(((A-np.diag(np.diag(A)))**2).sum())<=tol: break
+        for i in range(n-1):
+            for j in range(i+1,n):
+                if A[i,j]==0: continue
+                tau=(A[j,j]-A[i,i])/(2*A[i,j]); t=(-1. if tau<0 else 1.)/(abs(tau)+math.sqrt(1+tau*tau)); c=1/math.sqrt(1+t*t)
+                A=G(G(A,i,j,c,-t*c).T,i,j,c,-t*c); V=G(V,i,j,c,-t*c)
+    d=np.diag(A); o=np.argsort(-d,kind='stable'); return d[o],V[o]
+def clip(R,d): w,V=eig(R); return V.T@(np.maximum(d,w)[:,None]*V)
+def trips(C,M,d,fix=1):                         # fix=0 drops Dykstra's correction: plain back and forth
+    C=np.array(C,float); M=np.eye(len(C),dtype=bool)|M; Y,D,e,k=C,0*C,math.inf,0
+    while k<2000 and e>1e-10:
+        R=Y-fix*D; X=clip(R,d); Z=np.where(M,C,X); e=max(abs(Z-X).max(),abs(Z-Y).max()); Y,D,k=Z,X-R,k+1
+    return Y,D,e,k
+def nearest(C,M,d):
+    s=trips(C,M,d)
+    if s[2]>1e-10: raise NotPD
+    return s[0]
+def dist(A,B): return math.sqrt(((A-B)**2).sum())
+five=np.array([[1,.28,.31,-.58,-.59],[.28,1,.21,-.25,-.3],[.31,.21,1,-.33,-.35],[-.58,-.25,-.33,1,.49],[-.59,-.3,-.35,.49,1]])
+typed=np.zeros((5,5),bool); typed[0,3:]=typed[3:,0]=True; stress=np.where(typed,-.95,five)
+book=np.array([100,0,0,60,60.]); bvar=lambda C: book@C@book
 C5=np.array([[1,.3,.2,.1,.3],[.3,1,.4,-.2,.1],[.2,.4,1,-.3,-.1],[.1,-.2,-.3,1,.2],[.3,.1,-.1,.2,1]]); sd=np.array([1,.5,.5,.6,.4])
 S=C5*np.outer(sd,sd); bad=np.array([[1,.9,.9],[.9,1,.5],[.9,.5,1]])
 def near(g): a=z(11,500); X=np.c_[np.ones(500),a,a+g*z(12,500)]; return X.T@X
@@ -127,4 +152,9 @@ def labs():
     o=h+2**.5*z(42,1500); R=np.full(1500,2.); d,e,r=ar(-.5,.97,.04,o,R); m=path(d,e,r,np.zeros(1500))
     print('I',abs(m-kal(-.5,.97,.04,o,R)).max(),np.sqrt(np.mean((o-h)**2)),np.sqrt(np.mean((m-h)**2)))
     w=shr(bad); print('J',w,(1-w)*bad+w*np.eye(3))
+    s=trips(bad,False,1e-6); x=np.roots([4,0,-2,-.9]).real.max(); print('K',eig(bad)[0],s[0],s[3],'root',x,2*x*x-1,'dist',dist(s[0],bad),dist((1-w)*bad+w*np.eye(3),bad))
+    w,V=eig(stress); print('L',repr(w[-1]),V[-1],bvar(five),bvar(stress)); w=shr(stress)
+    for n,A,k in(('shrink',(1-w)*stress+w*np.eye(5),0),)+tuple((n,s[0],s[3]) for n,s in(('nearest',trips(stress,False,1e-6)),('pinned',trips(stress,typed,1e-6)),('floor .01',trips(stress,typed,1e-2)))):
+        print(' ',n,k,'dist',repr(dist(A,stress)),'moved',abs(A-stress).max(),'cs vo',repr(A[3,4]),'eq cs',A[0,3],'variance',bvar(A),'\n',A.round(4))
+    print('  plain, no correction',[dist(trips(stress,M,1e-6,0)[0],stress) for M in(False,typed)])
 if __name__=='__main__': np.set_printoptions(precision=7); labs()

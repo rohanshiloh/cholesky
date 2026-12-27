@@ -65,3 +65,25 @@
   last 40{[C;I;b] m:avg b; $[.ch.pd((1-m)*C)+m*I;(b 0;m);(m;b 1)]}[C;I]/0 1f}
 / jit[A;k]: factor A with k of its own diagonal added, so the nudge has A's units
 .ch.jit:{[A;k] .ch.chol A+(k*.ch.dg A)*.ch.eye count A}
+
+/ ======================= the nearest matrix that is one =======================
+/ eig A: Jacobi's method, as in the Givens paper: (values; vectors), the vectors as rows, largest value first
+.ch.jrot:{[A;i;j;c;s] @[A;i,j;:;((c*A i)+s*A j;(c*A j)-s*A i)]}
+.ch.jstep:{[S;p] A:S 0; i:p 0; j:p 1; if[0f=A[i;j];:S];
+  tau:(A[j;j]-A[i;i])%2*A[i;j]; t:$[tau<0;-1f;1f]%abs[tau]+sqrt 1+tau*tau;
+  c:1%sqrt 1+t*t; G:.ch.jrot[;i;j;c;neg t*c]; (G flip G A;G S 1)}
+.ch.eig:{[A] n:count A; P:raze{[n;j] j,/:(j+1)_til n}[n]each til n-1; tol:1e-15*sqrt sum raze A*A;
+  off:{sqrt sum raze{x*x}x*not .ch.eye count x};
+  S:{[P;S] (.ch.jstep/[2#S;P]),1+S 2}[P]/[{[off;tol;S] (30>S 2)&tol<off S 0}[off;tol];(A;.ch.eye n;0)];
+  d:.ch.dg S 0; o:idesc d; (d o;S[1]o)}
+/ clip[R;d]: the nearest matrix to R whose eigenvalues are all at least d
+.ch.clip:{[R;d] e:.ch.eig R; flip[e 1]mmu(d|e 0)*e 1}
+/ one trip: to the valid side and back to the pinned entries. s is (Y; what the last clip added; the gap; trips so far)
+.ch.trip:{[C;M;d;s] R:s[0]-s 1; X:.ch.clip[R;d]; Y:(C*M)+X*not M;
+  (Y;X-R;max raze raze abs(Y-X;Y-s 0);1+s 3)}
+/ nearest[C;M;d]: the closest correlation matrix to C with eigenvalues of at least d, leaving alone the entries where M is 1b.
+/ The diagonal is always pinned; M is 0b to pin nothing else. trips[C;M;d] is the same with the whole state
+.ch.trips:{[C;M;d] C:"f"$C; if[any null raze C;'"null in the matrix"];
+  .ch.trip[C;M|(til n)=/:til n:count C;d]/[{(2000>x 3)&1e-10<x 2};(C;0*C;0w;0)]}
+.ch.nearest:{[C;M;d] s:.ch.trips[C;M;d]; if[1e-10<s 2;'"no valid matrix keeps those entries"]; s 0}
+.ch.dist:{[A;B] sqrt sum raze d*d:A-B}
